@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>手術碼查詢</title>
+<meta name="description" content="健保支付標準手術碼查詢，每日自動向健保署開放資料更新">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0a3e3a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="手術碼">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<style>
+:root{
+  --bg:#f2f5f4; --card:#fff; --ink:#132a2e; --muted:#5f7370; --line:#d3dfdc; --soft:#e7eeec;
+  --teal:#0f5c56; --deep:#0a3e3a; --amber:#b5762b; --amber-soft:#fbf1e2; --red:#b23a3a; --red-soft:#fbe9e9;
+  --hl:#ffe58a; --mono:ui-monospace,"SF Mono","Roboto Mono",Consolas,monospace;
+  --sans:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e1918; --card:#152321; --ink:#e3ecea; --muted:#9bb0ac; --line:#2a3d3a; --soft:#1d2e2b;
+    --teal:#46ab9f; --amber:#dca15a; --amber-soft:#3a2c1a; --red:#e48585; --red-soft:#3b2020; --hl:#7a6420;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.45;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit}
+.wrap{max-width:720px;margin:0 auto}
+
+header{background:var(--deep);color:#eaf3f1;padding:calc(10px + env(safe-area-inset-top)) 14px 10px}
+.hd{display:flex;align-items:center;gap:10px}
+.hd h1{margin:0;font-size:19px;font-weight:700;letter-spacing:.03em;flex:1}
+#status{background:rgba(255,255,255,.1);border:0;border-radius:999px;padding:5px 10px;font-size:12px;color:#cfe3df;cursor:pointer;max-width:58vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#status.warn{background:#7a4a14;color:#fff}
+#installBtn{display:none;background:#d99a4e;color:#1d1406;border:0;border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}
+.ios{display:none;background:var(--amber-soft);font-size:13px;padding:9px 40px 9px 14px;position:relative;border-bottom:1px solid var(--line)}
+.ios .x{position:absolute;right:6px;top:4px;border:0;background:none;font-size:18px;padding:4px 8px;color:var(--muted);cursor:pointer}
+
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 12px 6px;border-bottom:1px solid transparent}
+.bar.shadow{border-bottom-color:var(--line)}
+.sr{position:relative}
+#q{width:100%;font-size:17px;padding:13px 44px 13px 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);-webkit-appearance:none;appearance:none}
+#q:focus{outline:none;border-color:var(--teal)}
+#q::-webkit-search-cancel-button,#q::-webkit-search-decoration{-webkit-appearance:none;appearance:none;display:none}
+#clr{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:none;font-size:20px;color:var(--muted);width:40px;height:40px;cursor:pointer;display:none}
+.row2{display:flex;align-items:center;gap:8px;margin-top:8px}
+.seg{display:inline-flex;background:var(--soft);border-radius:10px;padding:3px;flex:0 0 auto}
+.seg button{border:0;background:none;padding:6px 12px;border-radius:8px;font-size:13.5px;cursor:pointer;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--card);color:var(--ink);font-weight:700;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px 0;flex:1;min-width:0;-webkit-overflow-scrolling:touch}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:5px 11px;font-size:13px;cursor:pointer;white-space:nowrap}
+.chip small{color:var(--muted);font-family:var(--mono);margin-left:3px}
+.chip[aria-pressed="true"]{background:var(--teal);border-color:var(--teal);color:#fff}
+.chip[aria-pressed="true"] small{color:#d6eeea}
+
+main{padding:4px 12px calc(28px + env(safe-area-inset-bottom))}
+.meta{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);margin:6px 2px}
+h2{font-size:13px;color:var(--muted);font-weight:600;margin:16px 2px 6px;letter-spacing:.05em}
+ul.list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px}
+.row{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.rb{all:unset;box-sizing:border-box;display:grid;grid-template-columns:1fr auto;gap:2px 10px;width:100%;padding:11px 13px;cursor:pointer}
+.rb:focus-visible{outline:2px solid var(--teal);outline-offset:-2px}
+.code{font-family:var(--mono);font-weight:700;font-size:16px;color:var(--teal);letter-spacing:.02em}
+.pts{font-family:var(--mono);font-weight:700;font-size:18px;text-align:right;white-space:nowrap}
+.pts small{font-family:var(--sans);font-size:11px;font-weight:400;color:var(--muted);margin-left:2px}
+.nm{grid-column:1/3;font-size:14.5px}
+.tags{grid-column:1/3;display:flex;flex-wrap:wrap;gap:4px}
+.tags:empty{display:none}
+.t{font-size:11.5px;border-radius:999px;padding:1px 8px;border:1px solid var(--line);color:var(--muted);background:var(--bg)}
+.t.up{background:var(--amber-soft);border-color:transparent;color:var(--amber);font-weight:600}
+.t.new{background:var(--red);border-color:var(--red);color:#fff}
+.t.was{border-style:dashed}
+.t.fav{border:0;background:none;color:var(--amber);padding:0 2px}
+mark{background:var(--hl);color:inherit;border-radius:3px;padding:0 1px}
+.det{display:none;border-top:1px dashed var(--line);padding:10px 13px 13px;font-size:14px}
+.row.open .det{display:block}
+.row.open{border-color:var(--teal)}
+.en{color:var(--muted);font-size:13px;margin-bottom:8px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:6px 0 10px;font-size:14px}
+.kv dt{color:var(--muted)}
+.kv dd{margin:0;font-family:var(--mono);font-weight:600}
+.lv{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.lv span{font-size:12px;border-radius:6px;padding:1px 7px;background:var(--soft);color:var(--muted)}
+.lv span.on{background:var(--teal);color:#fff}
+.lv em{font-style:normal;font-size:11.5px;color:var(--muted)}
+.note{white-space:pre-wrap;background:var(--bg);border-radius:8px;padding:9px 10px;font-size:13.5px;line-height:1.6;margin-top:6px}
+.note b{display:block;font-size:12px;color:var(--amber);margin-bottom:2px}
+.act{display:flex;gap:8px;margin-top:10px}
+.act button{flex:1;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px;font-size:14px;cursor:pointer}
+.act button.on{background:var(--amber-soft);border-color:var(--amber);color:var(--amber);font-weight:700}
+.more{display:block;margin:12px auto 0;border:0;background:var(--teal);color:#fff;border-radius:999px;padding:10px 22px;font-size:14px;cursor:pointer}
+.empty,.intro{text-align:center;color:var(--muted);padding:28px 10px;font-size:14px}
+.ex{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px}
+.ex button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 14px;font-size:14px;cursor:pointer}
+footer{font-size:11.5px;color:var(--muted);text-align:center;padding:18px 16px calc(18px + env(safe-area-inset-bottom));line-height:1.7}
+footer a{color:var(--teal)}
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#132a2e;color:#fff;padding:8px 16px;border-radius:999px;font-size:13.5px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20}
+#toast.show{opacity:1}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap hd">
+    <h1>手術碼查詢</h1>
+    <button id="status" type="button" title="點一下重新向健保署更新">載入中…</button>
+    <button id="installBtn" type="button">安裝</button>
+  </div>
+</header>
+<div id="ios" class="ios"><span class="msg">iPhone 安裝：用 <b>Safari</b> 開啟 → 點「分享」⬆︎ → 「<b>加入主畫面</b>」。</span><button class="x" type="button" aria-label="關閉">✕</button></div>
+
+<div class="bar" id="bar">
+  <div class="wrap">
+    <div class="sr">
+      <input id="q" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="代碼或關鍵字，如 64093、TKA">
+      <button id="clr" type="button" aria-label="清除">✕</button>
+    </div>
+    <div class="row2">
+      <div class="seg" role="group" aria-label="範圍">
+        <button type="button" data-scope="surgery" aria-pressed="true">手術</button>
+        <button type="button" data-scope="all" aria-pressed="false">全部項目</button>
+      </div>
+      <div class="chips" id="chips"></div>
+    </div>
+  </div>
+</div>
+
+<main class="wrap" id="main"></main>
+<footer class="wrap">
+  資料來源：衛生福利部中央健康保險署開放資料<br>
+  <a href="https://data.gov.tw/dataset/174450" target="_blank" rel="noopener">「醫療服務給付項目及支付標準」</a>，每日自動更新。<br>
+  僅供查詢參考，實際申報以健保署公告為準。
+</footer>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+'use strict';
+const $ = id => document.getElementById(id);
+const LS = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+};
+const twToday = () => new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10).replace(/-/g, '');
+const TODAY = twToday();
+const ymdToDate = s => new Date(Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8)));
+const daysBetween = (a, b) => Math.round((ymdToDate(b) - ymdToDate(a)) / 864e5);
+const roc = s => (+s.slice(0, 4) - 1911) + '.' + s.slice(4, 6) + '.' + s.slice(6, 8);
+const fmtP = p => /^\d+$/.test(p) ? Number(p).toLocaleString('zh-TW') : (p || '—');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const norm = s => s.replace(/[\uff01-\uff5e]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xfee0)).replace(/\u3000/g, ' ').toLowerCase().trim();
+
+const DATA = { surgery: null, all: null };
+// 常用縮寫／口語 → 支付標準用語（任一符合即算）
+const SYN = (() => {
+  const g = [
+    [['tka', 'tkr', '人工膝'], ['total knee', '全膝', '膝關節置換']],
+    [['tha', 'thr', '人工髖'], ['total hip', '全股關節', '全髖']],
+    [['髖'], ['髖', '股關節']],
+    [['acl', 'pcl'], ['十字韌帶', 'cruciate']],
+    [['orif'], ['開放性復位', '開放復位', 'open reduction']],
+    [['crif', '閉鎖性復位'], ['閉鎖', '徒手復位', 'closed reduction', 'close reduction']],
+    [['cts', '腕隧道'], ['腕道', 'carpal tunnel']],
+    [['半月板'], ['半月軟骨', 'menisc']],
+    [['rcr', '旋轉肌'], ['旋轉袖', '旋轉肌', 'rotator']],
+    [['discectomy'], ['diskectomy', '椎間盤']],
+    [['psf'], ['後融合', 'posterior spinal fusion']],
+    [['scoliosis'], ['側彎', 'scoliosis']],
+    [['脊椎', '脊柱'], ['脊椎', '脊柱']],
+    [['截骨', '切骨'], ['截骨', '切骨']],
+    [['拔釘', '取釘', '拔骨釘', '拆釘'], ['內固定物拔除', 'removal of internal']]
+  ];
+  const m = {};
+  // 英文縮寫本身不當關鍵字（避免 cts 比對到 defects 之類），中文與完整英文字才保留
+  for (const [keys, alts] of g) for (const k of keys) m[k] = [...new Set([...(/[^\x00-\x7f]/.test(k) || k.length >= 6 ? [k] : []), ...alts])];
+  return m;
+})();
+const altsOf = t => SYN[t] || [t];
+const st = { scope: LS.get('sc:scope') === 'all' ? 'all' : 'surgery', cat: null, q: '', shown: 60, open: null };
+const favs = new Set(LS.get('sc:fav') || []);
+let recent = LS.get('sc:recent') || [];
+let loading = false, lastErr = '';
+
+/* ---------- 資料 ---------- */
+function prepare(p) {
+  for (const it of p.items) {
+    let last = '';
+    const per = it.per.map(([pt, f, t, nt]) => { if (nt !== 0) last = nt || ''; return { p: pt, f, t, note: last }; });
+    it.cur = per.filter(x => x.f <= TODAY && TODAY <= x.t).pop() || null;
+    it.next = per.find(x => x.f > TODAY) || null;
+    it.prev = per.filter(x => x.t < TODAY).pop() || null;
+    const main = it.cur || it.next;
+    it.pn = main ? Number(main.p) : NaN;
+    it.ct = !it.cur && it.next ? 'new'
+      : it.next && it.next.p !== it.cur.p ? 'up'
+      : it.next && it.next.note !== it.cur.note ? 'rule'
+      : it.prev && it.cur && it.prev.p !== it.cur.p && daysBetween(it.prev.t, TODAY) <= 180 ? 'was' : '';
+    it.hay = (it.c + ' ' + it.n + ' ' + it.e).toLowerCase();
+    it.nh = ((main && main.note) || '').toLowerCase();
+  }
+  return p;
+}
+
+async function load(scope, force) {
+  const key = 'sc:' + scope, cached = LS.get(key);
+  if (cached && cached.payload && !DATA[scope]) { DATA[scope] = prepare(cached.payload); render(); }
+  if (!force && cached && cached.day === TODAY && cached.payload.src === 'nhi') { status(); return; }
+  loading = true; status();
+  try {
+    const r = await fetch('api/codes?scope=' + scope + '&d=' + TODAY, { cache: force ? 'reload' : 'default' });
+    const j = await r.json();
+    if (!j.items) throw new Error(j.error || ('HTTP ' + r.status));
+    if (j.src === 'snapshot' && cached && cached.payload && cached.payload.src === 'nhi') {
+      lastErr = j.err || '暫時無法連線健保署';          // 保留手機上較新的資料
+    } else {
+      lastErr = j.src === 'snapshot' ? (j.err || '') : '';
+      LS.set(key, { day: TODAY, payload: j });
+      DATA[scope] = prepare(j);
+    }
+  } catch (e) {
+    lastErr = String(e.message || e);
+    if (!DATA[scope] && scope === 'surgery') {
+      try { DATA.surgery = prepare(await (await fetch('data/snapshot.json')).json()); } catch (_) {}
+    }
+  }
+  loading = false; status(); render();
+}
+
+function status() {
+  const b = $('status'), D = DATA[st.scope];
+  b.classList.remove('warn');
+  if (loading && !D) { b.textContent = '向健保署取得資料中…'; return; }
+  if (!D) { b.textContent = '無法取得資料，點此重試'; b.classList.add('warn'); return; }
+  if (D.src === 'nhi') {
+    const t = new Date(new Date(D.fetched).getTime() + 8 * 3600e3);
+    const stamp = (t.getUTCMonth() + 1) + '/' + t.getUTCDate() + ' ' + String(t.getUTCHours()).padStart(2, '0') + ':' + String(t.getUTCMinutes()).padStart(2, '0');
+    b.textContent = (loading ? '更新中… ' : '') + '健保署資料 ' + stamp + (lastErr ? '（離線）' : '');
+  } else {
+    b.textContent = '內建資料 ' + (D.base || '') + '・未連上健保署';
+    b.classList.add('warn');
+  }
+}
+$('status').onclick = () => { if (!loading) { toast('重新向健保署更新…'); load(st.scope, true); } };
+
+/* ---------- 篩選與搜尋 ---------- */
+function results() {
+  const D = DATA[st.scope]; if (!D) return { list: [], notes: false };
+  let list = D.items;
+  if (st.cat === 'fav') list = list.filter(it => favs.has(it.c));
+  else if (st.cat === 'chg') list = list.filter(it => it.ct);
+  else if (typeof st.cat === 'number') list = list.filter(it => it.k === st.cat);
+  const q = norm(st.q);
+  if (!q) return { list, notes: false };
+  const terms = q.split(/\s+/), compact = q.replace(/\s+/g, '');
+  const isCode = /^[0-9a-z]{2,7}$/.test(compact) && /\d/.test(compact);
+  const scored = [];
+  for (const it of list) {
+    const c = it.c.toLowerCase(), nl = it.n.toLowerCase();
+    let s = 0;
+    if (isCode) s = c === compact ? 1000 : c.startsWith(compact) ? 500 : 0;
+    let ok = true, ts = 0;
+    for (const t0 of terms) {
+      let best = 0;
+      for (const t of altsOf(t0)) {
+        if (!it.hay.includes(t)) continue;
+        best = Math.max(best, c.startsWith(t) ? 60 : nl.startsWith(t) ? 40 : nl.includes(t) ? 25 : 8);
+      }
+      if (!best) { ok = false; break; }
+      ts += best;
+    }
+    if (ok) s = Math.max(s, ts);
+    if (s) scored.push([s, it]);
+  }
+  let notes = false;
+  if (!scored.length) {
+    for (const it of list) if (terms.every(t => altsOf(t).some(a => it.hay.includes(a) || it.nh.includes(a)))) scored.push([1, it]);
+    notes = scored.length > 0;
+  }
+  scored.sort((a, b) => b[0] - a[0] || a[1].c.localeCompare(b[1].c));
+  return { list: scored.map(x => x[1]), notes };
+}
+
+function hl(text) {
+  const terms = [...new Set(norm(st.q).split(/\s+/).filter(t => t.length).flatMap(altsOf))].sort((a, b) => b.length - a.length);
+  if (!terms.length) return esc(text);
+  const re = new RegExp(terms.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'ig');
+  let out = '', last = 0, m;
+  while ((m = re.exec(text))) {
+    if (!m[0]) { re.lastIndex++; continue; }
+    out += esc(text.slice(last, m.index)) + '<mark>' + esc(m[0]) + '</mark>';
+    last = m.index + m[0].length;
+  }
+  return out + esc(text.slice(last));
+}
+
+/* ---------- 畫面 ---------- */
+function chips() {
+  const D = DATA[st.scope], el = $('chips');
+  if (!D) { el.innerHTML = ''; return; }
+  const cnt = {}; let chg = 0, fav = 0;
+  for (const it of D.items) { cnt[it.k] = (cnt[it.k] || 0) + 1; if (it.ct) chg++; if (favs.has(it.c)) fav++; }
+  const c = (key, label, n) => `<button type="button" class="chip" data-cat="${key}" aria-pressed="${String(st.cat) === String(key)}">${label}${n != null ? `<small>${n}</small>` : ''}</button>`;
+  let h = c('', '不限', null) + c('fav', '★ 常用', fav) + c('chg', '異動', chg);
+  D.cats.forEach((name, i) => { if (cnt[i]) h += c(i, esc(name), cnt[i]); });
+  if (cnt[-1]) h += c(-1, '其他', cnt[-1]);
+  el.innerHTML = h;
+}
+$('chips').addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  const v = b.dataset.cat;
+  st.cat = v === '' ? null : (v === 'fav' || v === 'chg') ? v : Number(v);
+  st.shown = 60; st.open = null; render(); window.scrollTo({ top: 0 });
+});
+
+function tagsOf(it) {
+  const t = [];
+  if (it.ct === 'new') t.push(`<span class="t new">${roc(it.next.f)} 起生效</span>`);
+  else if (it.ct === 'up') t.push(`<span class="t up">${roc(it.next.f)} 起 ${fmtP(it.next.p)} 點</span>`);
+  else if (it.ct === 'rule') t.push(`<span class="t up">${roc(it.next.f)} 起規範修訂</span>`);
+  else if (it.ct === 'was') t.push(`<span class="t was">原 ${fmtP(it.prev.p)} 點</span>`);
+  if (typeof st.cat !== 'number') {
+    const D = DATA[st.scope], name = it.k >= 0 ? D.cats[it.k] : '其他';
+    if (name) t.push(`<span class="t">${esc(name)}</span>`);
+  }
+  if (favs.has(it.c)) t.push('<span class="t fav">★</span>');
+  return t.join('');
+}
+
+function fmtNote(s) {
+  return esc(s).replace(/(。|；)(?=(\d{1,2}\.|\(\d{1,2}\)|（\d{1,2}）|[A-Z]\.|\([a-z]\)))/g, '$1\n');
+}
+
+function detail(it) {
+  const LV = ['基層', '地區', '區域', '醫中'];
+  const kv = [];
+  if (it.cur) kv.push(`<dt>現行點數</dt><dd>${fmtP(it.cur.p)} 點${daysBetween(it.cur.f, TODAY) < 730 ? `<small>（${roc(it.cur.f)} 起）</small>` : ''}</dd>`);
+  if (it.next) kv.push(`<dt>${roc(it.next.f)} 起</dt><dd>${fmtP(it.next.p)} 點</dd>`);
+  if (it.prev && (!it.cur || it.prev.p !== it.cur.p) && daysBetween(it.prev.t, TODAY) < 400) kv.push(`<dt>原點數</dt><dd>${fmtP(it.prev.p)} 點<small>（至 ${roc(it.prev.t)}）</small></dd>`);
+  const lv = it.l ? `<div class="lv">${LV.map((n, i) => `<span class="${it.l & (1 << i) ? 'on' : ''}">${n}</span>`).join('')}${it.li ? '<em>依代碼末碼推定</em>' : ''}</div>` : '';
+  if (lv) kv.push(`<dt>適用</dt><dd>${lv}</dd>`);
+  const notes = [];
+  const curNote = it.cur && it.cur.note, nextNote = it.next && it.next.note;
+  if (curNote) notes.push(`<div class="note">${it.next && nextNote !== curNote ? '<b>現行規範</b>' : ''}${fmtNote(curNote)}</div>`);
+  if (nextNote && nextNote !== curNote) notes.push(`<div class="note"><b>${roc(it.next.f)} 起規範</b>${fmtNote(nextNote)}</div>`);
+  return `${it.e ? `<div class="en">${esc(it.e)}</div>` : ''}<dl class="kv">${kv.join('')}</dl>${notes.join('')}
+    <div class="act"><button type="button" data-act="copy">複製代碼</button><button type="button" data-act="fav" class="${favs.has(it.c) ? 'on' : ''}">${favs.has(it.c) ? '★ 已在常用' : '☆ 加入常用'}</button></div>`;
+}
+
+function rowHTML(it) {
+  const main = it.cur || it.next;
+  const open = st.open === it.c;
+  return `<li class="row${open ? ' open' : ''}" data-c="${it.c}"><button type="button" class="rb" aria-expanded="${open}">
+    <span class="code">${hl(it.c)}</span><span class="pts">${main ? fmtP(main.p) : '—'}<small>點</small></span>
+    <span class="nm">${hl(it.n)}</span><span class="tags">${tagsOf(it)}</span></button>
+    <div class="det">${open ? detail(it) : ''}</div></li>`;
+}
+
+function render() {
+  status(); chips();
+  const D = DATA[st.scope], m = $('main');
+  document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.scope === st.scope));
+  $('clr').style.display = st.q ? 'block' : 'none';
+  if (!D) { m.innerHTML = `<div class="empty">${loading ? '正在向健保署取得最新資料…' : '目前無法取得資料。<br>請確認網路後點上方狀態列重試。'}</div>`; return; }
+
+  if (!st.q && st.cat === null) {               // 首頁：常用 + 最近查看
+    const by = new Map(D.items.map(it => [it.c, it]));
+    const fl = [...favs].map(c => by.get(c)).filter(Boolean).sort((a, b) => a.c.localeCompare(b.c));
+    const rl = recent.map(c => by.get(c)).filter(it => it && !favs.has(it.c)).slice(0, 8);
+    let h = '';
+    if (fl.length) h += `<h2>★ 常用</h2><ul class="list">${fl.map(rowHTML).join('')}</ul>`;
+    if (rl.length) h += `<h2>最近查看</h2><ul class="list">${rl.map(rowHTML).join('')}</ul>`;
+    const nchg = D.items.filter(it => it.ct === 'new' || it.ct === 'up').length;
+    h += `<div class="intro">${h ? '' : '輸入代碼或中英文關鍵字即可查詢；<br>點開項目可加入「★ 常用」。'}
+      ${nchg ? `<div style="margin-top:8px">目前有 <b>${nchg}</b> 項即將調整或新增，點「異動」查看。</div>` : ''}
+      <div class="ex">${['64093', '脊椎 融合', 'TKA', 'ORIF 股骨', '關節鏡'].map(x => `<button type="button" data-ex="${esc(x)}">${esc(x)}</button>`).join('')}</div></div>`;
+    m.innerHTML = h; return;
+  }
+
+  const { list, notes } = results();
+  const shown = list.slice(0, st.shown);
+  let h = `<div class="meta"><span>${list.length.toLocaleString()} 項${notes ? '（含支付規範內文符合）' : ''}</span>${st.scope === 'all' ? '<span>全部診療項目</span>' : '<span>第七節 手術</span>'}</div>`;
+  h += list.length ? `<ul class="list">${shown.map(rowHTML).join('')}</ul>` : '<div class="empty">找不到符合的項目。<br>試試較短的關鍵字，或切換到「全部項目」。</div>';
+  if (list.length > st.shown) h += `<button type="button" class="more" data-more="1">再顯示 ${Math.min(100, list.length - st.shown)} 項</button>`;
+  m.innerHTML = h;
+}
+
+$('main').addEventListener('click', e => {
+  const ex = e.target.closest('[data-ex]');
+  if (ex) { $('q').value = ex.dataset.ex; st.q = ex.dataset.ex; render(); return; }
+  if (e.target.closest('[data-more]')) { st.shown += 100; render(); return; }
+  const row = e.target.closest('.row'); if (!row) return;
+  const code = row.dataset.c, it = DATA[st.scope].items.find(x => x.c === code);
+  const act = e.target.closest('[data-act]');
+  if (act && act.dataset.act === 'copy') { copy(code); return; }
+  if (act && act.dataset.act === 'fav') {
+    favs.has(code) ? favs.delete(code) : favs.add(code);
+    LS.set('sc:fav', [...favs]); toast(favs.has(code) ? '已加入常用' : '已移出常用');
+    row.querySelector('.det').innerHTML = detail(it); row.querySelector('.tags').innerHTML = tagsOf(it); chips(); return;
+  }
+  if (!e.target.closest('.rb')) return;
+  const opening = st.open !== code;
+  document.querySelectorAll('.row.open').forEach(r => { r.classList.remove('open'); r.querySelector('.rb').setAttribute('aria-expanded', 'false'); r.querySelector('.det').innerHTML = ''; });
+  st.open = opening ? code : null;
+  if (opening) {
+    row.classList.add('open'); row.querySelector('.rb').setAttribute('aria-expanded', 'true'); row.querySelector('.det').innerHTML = detail(it);
+    recent = [code, ...recent.filter(c => c !== code)].slice(0, 12); LS.set('sc:recent', recent);
+  }
+});
+
+function copy(text) {
+  const ok = () => toast('已複製 ' + text);
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(ok, () => fallback());
+  else fallback();
+  function fallback() { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); ok(); } catch (e) {} t.remove(); }
+}
+let tt; function toast(s) { const el = $('toast'); el.textContent = s; el.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => el.classList.remove('show'), 1600); }
+
+let qt;
+$('q').addEventListener('input', e => { clearTimeout(qt); qt = setTimeout(() => { st.q = e.target.value; st.shown = 60; st.open = null; render(); }, 90); });
+$('q').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
+$('clr').onclick = () => { $('q').value = ''; st.q = ''; st.open = null; render(); $('q').focus(); };
+document.querySelectorAll('.seg button').forEach(b => b.onclick = () => {
+  if (st.scope === b.dataset.scope) return;
+  st.scope = b.dataset.scope; st.cat = null; st.open = null; st.shown = 60; LS.set('sc:scope', st.scope);
+  render(); load(st.scope);
+});
+window.addEventListener('scroll', () => $('bar').classList.toggle('shadow', window.scrollY > 4), { passive: true });
+
+/* ---------- 安裝為 App ---------- */
+const ib = $('installBtn'), ios = $('ios');
+const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+let deferred = null;
+const hideInstall = () => { ib.style.display = 'none'; ios.style.display = 'none'; };
+if (standalone() || LS.get('sc:installed')) hideInstall(); else ib.style.display = 'inline-block';
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; LS.set('sc:installed', false); if (!standalone()) ib.style.display = 'inline-block'; });
+addEventListener('appinstalled', () => { LS.set('sc:installed', true); hideInstall(); });
+ib.onclick = async () => {
+  if (deferred) { deferred.prompt(); const c = await deferred.userChoice; deferred = null; if (c && c.outcome === 'accepted') { LS.set('sc:installed', true); hideInstall(); } }
+  else { if (!isIOS) ios.querySelector('.msg').innerHTML = '請點瀏覽器選單 <b>⋮</b> →「<b>安裝應用程式</b>」或「<b>加到主畫面</b>」。'; ios.style.display = 'block'; }
+};
+ios.querySelector('.x').onclick = () => { ios.style.display = 'none'; LS.set('sc:ioshint', 1); };
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+render();
+load(st.scope);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "regions": ["hkg1"],
+  "functions": {
+    "api/*.js": { "maxDuration": 30 }
+  },
+  "crons": [
+    { "path": "/api/warm", "schedule": "30 23 * * *" }
+  ],
+  "headers": [
+    { "source": "/", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
+    { "source": "/index.html", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
+    { "source": "/sw.js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
+  ]
+}

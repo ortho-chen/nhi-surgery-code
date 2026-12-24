@@ -1,0 +1,7 @@
+{
+  "name": "surgery-code-lookup",
+  "version": "1.0.0",
+  "private": true,
+  "description": "健保手術碼查詢（每日自動向健保署開放資料更新）",
+  "license": "UNLICENSED"
+}
